@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Interview notes</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>Interview notes</h1>
+    <p class="sub">Tutors keep notes from talks with students. Each note is encrypted before it reaches the database. Only the assigned tutor and the office can read it (who can read is decided by row permissions, not by the encryption)</p>
+    <div id="who" hidden><span id="me"></span> <button id="logout" class="ghost">Sign out</button></div>
+  </header>
+
+  <form id="login" class="card">
+    <h2>Tutor / office sign-in (demo: email + password)</h2>
+    <label>Email <input id="email" type="email" autocomplete="username" required></label>
+    <label>Password <input id="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">Sign in</button>
+    <p id="loginMsg" class="msg"></p>
+  </form>
+
+  <section id="app" hidden>
+    <div class="layout">
+      <div class="card">
+        <h2 id="listTitle">My students</h2>
+        <ul id="students"></ul>
+        <p id="stuMsg" class="msg"></p>
+      </div>
+      <div>
+        <div class="card" id="notesCard" hidden>
+          <h2 id="stuName"></h2>
+          <div id="writer">
+            <label>New note (up to 2,000 characters)<textarea id="text" maxlength="2000"></textarea></label>
+            <div class="row"><button id="save">Encrypt and save</button><p id="saveMsg" class="msg"></p></div>
+          </div>
+          <p id="readonly" class="note" hidden>The office can only read. Notes are written by the assigned tutor.</p>
+          <div class="two head"><h2>Readable note (decrypted by the function)</h2><h2>What the database actually stores</h2></div>
+          <div id="notes"></div>
+        </div>
+        <div class="card" id="rotCard" hidden>
+          <h2>Key rotation (office task)</h2>
+          <p class="muted">Notes per key version: <span id="versions">-</span></p>
+          <div class="row"><button id="rotate" class="ghost">Re-encrypt with the current key</button><p id="rotMsg" class="msg"></p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

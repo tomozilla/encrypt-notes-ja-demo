@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>面談メモ帳</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <header>
+    <h1>面談メモ帳</h1>
+    <p class="sub">塾の講師が生徒との面談メモを残す。メモはデータベースに入る前に暗号化されます。読めるのは担当の講師と事務局だけ（誰が読めるかは暗号ではなく、行の権限で決めています）</p>
+    <div id="who" hidden><span id="me"></span> <button id="logout" class="ghost">ログアウト</button></div>
+  </header>
+
+  <form id="login" class="card">
+    <h2>講師・事務局ログイン（デモ用：メール＋パスワード）</h2>
+    <label>メールアドレス <input id="email" type="email" autocomplete="username" required></label>
+    <label>パスワード <input id="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">ログイン</button>
+    <p id="loginMsg" class="msg"></p>
+  </form>
+
+  <section id="app" hidden>
+    <div class="layout">
+      <div class="card">
+        <h2 id="listTitle">担当の生徒</h2>
+        <ul id="students"></ul>
+        <p id="stuMsg" class="msg"></p>
+      </div>
+      <div>
+        <div class="card" id="notesCard" hidden>
+          <h2 id="stuName"></h2>
+          <div id="writer">
+            <label>新しいメモ（最大2000文字）<textarea id="text" maxlength="2000"></textarea></label>
+            <div class="row"><button id="save">暗号化して保存</button><p id="saveMsg" class="msg"></p></div>
+          </div>
+          <p id="readonly" class="note" hidden>事務局は読むだけです。メモを書くのは担当の講師です。</p>
+          <div class="two head"><h2>読めるメモ（関数が復号）</h2><h2>DBに実際に入っている形</h2></div>
+          <div id="notes"></div>
+        </div>
+        <div class="card" id="rotCard" hidden>
+          <h2>鍵の入れ替え（事務局の作業）</h2>
+          <p class="muted">鍵の版ごとのメモの数: <span id="versions">-</span></p>
+          <div class="row"><button id="rotate" class="ghost">今の鍵で暗号化し直す</button><p id="rotMsg" class="msg"></p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+<script src="config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

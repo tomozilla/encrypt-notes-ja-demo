@@ -1,0 +1,104 @@
+// note-vault: 面談メモをデータベースに入る前に暗号化し、RLS がその行を読ませた人にだけ復号して返す。
+// 鍵はこの関数のシークレットに置く（NOTE_KEY_V1, NOTE_KEY_V2, ...: ランダムな32バイトの base64）。今使う版は NOTE_KEY_CURRENT。
+// メモの本文はログに出さない。呼び出した人自身のトークンを使うので、読み書きはすべて RLS を通る。
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json' } });
+
+const te = new TextEncoder();
+const td = new TextDecoder();
+const toB64 = (u8: Uint8Array) => { let s = ''; for (const b of u8) s += String.fromCharCode(b); return btoa(s); };
+const fromB64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+
+const keys = new Map<string, CryptoKey>();
+async function getKey(version: string): Promise<CryptoKey> {
+  if (!keys.has(version)) {
+    const raw = Deno.env.get(`NOTE_KEY_${version.toUpperCase()}`);
+    if (!raw) throw new Error(`key ${version} is not configured`);
+    keys.set(version, await crypto.subtle.importKey('raw', fromB64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']));
+  }
+  return keys.get(version)!;
+}
+// 関連データ（associated data）: 暗号文は、書かれたときの行でしか開けない
+const aad = (id: string, studentId: number) => te.encode(`cn_notes/${id}/${studentId}`);
+
+async function seal(text: string, id: string, studentId: number, version: string) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: aad(id, studentId) }, await getKey(version), te.encode(text));
+  return `${toB64(iv)}.${toB64(new Uint8Array(ct))}`;
+}
+async function open(stored: string, id: string, studentId: number, version: string) {
+  const [iv, ct] = stored.split('.');
+  const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(iv), additionalData: aad(id, studentId) }, await getKey(version), fromB64(ct));
+  return td.decode(pt);
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
+  const current = Deno.env.get('NOTE_KEY_CURRENT') ?? 'v1';
+  // publishable key（SUPABASE_ANON_KEY は非推奨の旧名）＋呼び出した人のトークン: RLS が効く
+  const publishable = JSON.parse(Deno.env.get('SUPABASE_PUBLISHABLE_KEYS') ?? '{}')['default'] ?? Deno.env.get('SUPABASE_ANON_KEY');
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, publishable, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false },
+  });
+  const { data: { user } } = await db.auth.getUser();
+  if (!user) return json({ error: 'sign in first' }, 401);
+
+  let body: { action?: string; student_id?: number; text?: string };
+  try { body = await req.json(); } catch { return json({ error: 'JSON body expected' }, 400); }
+
+  if (body.action === 'students') {
+    const { data, error } = await db.from('cn_students').select('id, name').order('id');
+    return error ? json({ error: error.message }, 400) : json({ students: data });
+  }
+
+  if (body.action === 'save') {
+    const text = (body.text ?? '').trim();
+    const studentId = Number(body.student_id);
+    if (!Number.isInteger(studentId) || text.length < 1 || text.length > 2000) return json({ error: 'student_id and 1-2000 characters of text are required' }, 400);
+    const id = crypto.randomUUID();
+    const body_enc = await seal(text, id, studentId, current);
+    const { error } = await db.from('cn_notes').insert({ id, student_id: studentId, body_enc, key_version: current });
+    if (error) return json({ error: 'not saved: ' + error.message }, 403);   // このメッセージにメモの本文は入らない
+    return json({ saved: id, key_version: current });
+  }
+
+  if (body.action === 'read') {
+    const { data, error } = await db.from('cn_notes')
+      .select('id, student_id, body_enc, key_version, created_at')
+      .eq('student_id', Number(body.student_id)).order('created_at', { ascending: false });
+    if (error) return json({ error: error.message }, 400);
+    const notes = [];
+    for (const r of data ?? []) {
+      try { notes.push({ id: r.id, created_at: r.created_at, key_version: r.key_version, text: await open(r.body_enc, r.id, r.student_id, r.key_version) }); }
+      catch (e) { notes.push({ id: r.id, created_at: r.created_at, key_version: r.key_version, text: null, error: e instanceof Error && e.message.startsWith('key ') ? e.message : 'cannot decrypt (wrong key or the value was changed)' }); }
+    }
+    return json({ notes });   // どの行が返るかは RLS が決めた。空のリストは「あなたの担当ではない」という意味のこともある
+  }
+
+  if (body.action === 'reencrypt') {
+    // 鍵の入れ替え: 呼び出した人が更新できる行（RLS により事務局だけ）を、すべて今の鍵で書き直す
+    const { data, error } = await db.from('cn_notes').select('id, student_id, body_enc, key_version').neq('key_version', current);
+    if (error) return json({ error: error.message }, 400);
+    let done = 0, failed = 0, skipped = 0;
+    for (const r of data ?? []) {
+      let text: string;
+      try { text = await open(r.body_enc, r.id, r.student_id, r.key_version); } catch { failed++; continue; }
+      const { data: upd, error: e2 } = await db.from('cn_notes')
+        .update({ body_enc: await seal(text, r.id, r.student_id, current), key_version: current })
+        .eq('id', r.id).eq('key_version', r.key_version).select('id');
+      if (e2) failed++; else if (!upd || upd.length === 0) skipped++; else done++;
+    }
+    return json({ current, done, failed, skipped, remaining: (data?.length ?? 0) - done });
+  }
+
+  return json({ error: 'unknown action' }, 400);
+});

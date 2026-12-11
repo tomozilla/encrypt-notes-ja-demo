@@ -1,0 +1,22 @@
+# secrets and local config — never commit these
+.env
+.env.*
+!.env.example
+config.js
+*.pem
+*.key
+secrets*
+# tooling / OS noise
+node_modules/
+__pycache__/
+.DS_Store
+.vscode/
+.idea/
+*.log
+supabase/.temp/
+supabase/.branches/
+# saved sessions and password files from scripts/token-check.mjs
+.tokens/
+pw*.txt
+# encryption keys for the Edge Function secrets: keep a copy somewhere safe, never in git
+keys*.env

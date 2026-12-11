@@ -1,0 +1,37 @@
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.6 system-ui, -apple-system, "Hiragino Sans", sans-serif; background: #f6f4ef; color: #1f2933; }
+main { max-width: 980px; margin: 0 auto; padding: 24px 16px 48px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 16px; margin-bottom: 12px; }
+h1 { font-size: 22px; margin: 0; }
+.sub { margin: 0; color: #52606d; flex: 1; }
+h2 { font-size: 16px; margin: 0 0 12px; display: flex; align-items: center; gap: 12px; }
+.card { background: #fff; border: 1px solid #e4e0d6; border-radius: 10px; padding: 16px; margin: 12px 0; }
+form.card { display: grid; gap: 10px; max-width: 520px; }
+label { display: grid; gap: 4px; font-size: 14px; color: #3e4c59; }
+input { font: inherit; padding: 7px 9px; border: 1px solid #cbd2d9; border-radius: 6px; }
+button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #2f6f73; background: #2f6f73; color: #fff; cursor: pointer; }
+button.ghost { background: #fff; color: #2f6f73; }
+button.small { padding: 2px 10px; font-size: 13px; }
+button:disabled { opacity: .5; cursor: default; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid #eee8dc; vertical-align: top; }
+th { color: #52606d; font-weight: 600; }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; }
+.ok { background: #e3f4e8; color: #1e6b3a; }
+.stop { background: #fde8e4; color: #a12a1a; }
+.msg { min-height: 1.2em; margin: 0; font-size: 14px; }
+.msg.err { color: #a12a1a; } .msg.good { color: #1e6b3a; }
+.note { background: #fff8e6; border: 1px solid #f0dca6; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.row { display: flex; gap: 8px; }
+.muted { color: #7b8794; font-size: 13px; }
+.layout { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: start; }
+#students { list-style: none; margin: 0; padding: 0; }
+#students li button { width: 100%; text-align: left; margin: 0 0 6px; background: #fff; color: #2f6f73; }
+#students li button.on { background: #2f6f73; color: #fff; }
+textarea { font: inherit; width: 100%; min-height: 84px; padding: 8px; border: 1px solid #cbd2d9; border-radius: 6px; }
+.notecard { border-top: 1px solid #eee8dc; padding: 8px 0; }
+.notecard .meta { font-size: 12px; color: #7b8794; }
+.cipher { font-family: ui-monospace, Menlo, monospace; font-size: 12px; word-break: break-all; color: #52606d; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.two.head h2 { margin-bottom: 4px; }
