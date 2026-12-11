@@ -55,6 +55,7 @@ Page/UI texts and code comments are English. Japanese copies (Japanese comments 
      -H "content-type: application/json" -d '{"action":"read","student_id":1}'
    ```
 7. Key rotation: add `NOTE_KEY_V2` and set `NOTE_KEY_CURRENT=v2` (`supabase secrets set --env-file`), sign in as the office and press "Re-encrypt with the current key" (or call `{"action":"reencrypt"}`), check that every row is `v2`, **then** `supabase secrets unset NOTE_KEY_V1`. Removing the old key first makes every old note unreadable (we tried it).
+   Make every key with `openssl rand -base64 32` (standard base64, 32 bytes). A key in another format (for example URL-safe base64 with `-` and `_`) is refused with `key vN has the wrong format (expected: openssl rand -base64 32)` (added on 2026-12-11 after a URL-safe key made the function crash with a bare 500 without CORS headers, which the browser showed only as "Failed to send a request to the Edge Function").
 
 ## The app (`app/`)
 

@@ -55,6 +55,7 @@ Qiitaの日本語記事2本（手順編・Webアプリ編）のコードです�
      -H "content-type: application/json" -d '{"action":"read","student_id":1}'
    ```
 7. 鍵の入れ替え：`NOTE_KEY_V2` を足して `NOTE_KEY_CURRENT=v2` にする（`supabase secrets set --env-file`）→ 事務局でログインして「今の鍵で暗号化し直す」を押す（または `{"action":"reencrypt"}`）→ 全部の行が `v2` になったのを確かめて**から** `supabase secrets unset NOTE_KEY_V1`。古い鍵を先に消すと、古いメモは全部読めなくなります（実際に試しました）
+   鍵は必ず `openssl rand -base64 32`（ふつうのbase64、32バイト）で作ってください。ほかの形（`-` や `_` を含むURL用のbase64など）は `key vN has the wrong format (expected: openssl rand -base64 32)` で断ります（2026-12-11に追加。URL用のbase64の鍵で関数がCORSヘッダー無しの500で落ち、ブラウザには「Failed to send a request to the Edge Function」としか出なかったため）。
 
 ## アプリ（`ja/app/`・`app/`）
 
