@@ -73,13 +73,16 @@ Verified on 2026-12-11 (Japanese UI in `ja/app/`, run from a clean copy): sign-i
 | Edge Function invocations | Free: 500,000/month included. Pro: 2 million/month included, then $2 per 1 million ([pricing](https://supabase.com/docs/guides/functions/pricing)) | a few dozen calls: $0 extra (calculated) |
 | The project | Pro from $25/month per organization; Micro compute about $0.01344/hour ([pricing](https://supabase.com/pricing)) | a throwaway project, deleted afterwards |
 
-The app makes one function call per action (student list, opening a student, saving, rotation). 20 tutors opening 5 students and writing 2 notes a day is about 2,800 calls in a 20-day month (an estimate).
+The app makes one function call for the student list, one per opened student, two per save (the save and the re-read of the list) and one or two per rotation. 20 tutors opening 5 students and writing 2 notes a day is 10 calls each, about 4,000 calls in a 20-day month (an estimate).
+
+Timing in my run (curl, 2026-12-11): 0.4-0.8 s for most calls from Japan to a Mumbai project (network included); the first call after a deploy took 2-3 s.
 
 ## Security notes
 
 - **The browser never holds the encryption key.** Only the publishable key is in `config.js`.
 - **Encryption does not decide who reads.** RLS does: the function uses the caller's own token, so it decrypts exactly the rows RLS returns. In this demo the office reads every note; the page says so.
-- **Verify JWT is not enough with the new API keys:** a request with only the publishable key reached the function. The function checks `auth.getUser()` itself and answers 401. Keep that check.
+- **Verify JWT is not enough with the new API keys:** a request with only the publishable key (`apikey` header, no `Authorization`) reached the function although Verify JWT was on. The function checks `auth.getUser()` itself and answers 401. Keep that check. The docs recommend `verify_jwt = false` plus a check in code for the new keys, and say that rotating the JWT signing keys can break functions with Verify JWT on (not tested here); this demo left it on.
+- **Route 2 protects against people who can only read with SQL** (a dump, the logs, a read-only connection). Someone who can write as `postgres` can add themselves to `cn_office`, sign in and let the function decrypt; a project member who can deploy Edge Functions can deploy one that reads the key. Neither was tested here.
 - **Do not write plain text or keys as literals in SQL** (SQL editor, scripts, AI tools): a failed statement is stored in the Postgres logs with its full text. Values sent through the REST API appeared as `$1` in my test.
 - Route 1 (pgcrypto + Vault) does not protect against anyone who can run SQL as `postgres`, and the dashboard can reveal Vault secrets.
 - Demo shortcuts: email + password demo users, the page served on `127.0.0.1` only, `Access-Control-Allow-Origin: *` on the function (set it to your own origin in real use).
@@ -88,7 +91,7 @@ The app makes one function call per action (student list, opening a student, sav
 
 - What a `pg_dump` of the database contains (I did not handle the database password); Vault's key handling and the platform's disk encryption are from the docs only.
 - Large numbers of notes, many concurrent users, phones, other sign-in methods, the Free plan.
-- Timing: 0.4-0.8 s per call from Japan to a Mumbai project (network included); the first call after a deploy took 2-3 s.
+- Route 2 against someone who can **write** with SQL or deploy functions (see Security notes), and Verify JWT after a JWT signing-key rotation.
 
 ## Cleanup
 
