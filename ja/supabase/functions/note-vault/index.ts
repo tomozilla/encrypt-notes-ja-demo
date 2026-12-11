@@ -21,7 +21,11 @@ async function getKey(version: string): Promise<CryptoKey> {
   if (!keys.has(version)) {
     const raw = Deno.env.get(`NOTE_KEY_${version.toUpperCase()}`);
     if (!raw) throw new Error(`key ${version} is not configured`);
-    keys.set(version, await crypto.subtle.importKey('raw', fromB64(raw), 'AES-GCM', false, ['encrypt', 'decrypt']));
+    // 鍵は「32バイトを普通のbase64にしたもの」だけ。それ以外は落ちずに、はっきりしたエラーを返す
+    let bytes: Uint8Array;
+    try { bytes = fromB64(raw); } catch { bytes = new Uint8Array(); }
+    if (bytes.length !== 32) throw new Error(`key ${version} has the wrong format (expected: openssl rand -base64 32)`);
+    keys.set(version, await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['encrypt', 'decrypt']));
   }
   return keys.get(version)!;
 }
@@ -39,7 +43,7 @@ async function open(stored: string, id: string, studentId: number, version: stri
   return td.decode(pt);
 }
 
-Deno.serve(async (req) => {
+async function handle(req: Request): Promise<Response> {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const current = Deno.env.get('NOTE_KEY_CURRENT') ?? 'v1';
@@ -101,4 +105,15 @@ Deno.serve(async (req) => {
   }
 
   return json({ error: 'unknown action' }, 400);
+}
+
+// これが無いと、想定外のエラーがCORSヘッダー無しの500になり、ブラウザには「Failed to send a request」としか出ない
+Deno.serve(async (req) => {
+  try {
+    return await handle(req);
+  } catch (e) {
+    const m = e instanceof Error ? e.message : String(e);
+    console.error('note-vault failed:', m.startsWith('key ') ? m : 'unexpected error');
+    return json({ error: m.startsWith('key ') ? m : 'internal error' }, 500);
+  }
 });
